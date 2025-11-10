@@ -1,0 +1,258 @@
+{
+  "Comment": "A description of my state machine",
+  "StartAt": "Lambda CheckPointing Invoke",
+  "States": {
+    "Lambda CheckPointing Invoke": {
+      "Type": "Task",
+      "Resource": "arn:aws:states:::lambda:invoke",
+      "Parameters": {
+        "Payload.$": "$",
+        "FunctionName": "<<PREPROCESSOR_LAMBDA>>"
+      },
+      "Retry": [
+        {
+          "ErrorEquals": [
+            "States.ALL"
+          ],
+          "IntervalSeconds": 2,
+          "BackoffRate": 2,
+          "MaxAttempts": 0
+        }
+      ],
+      "Catch": [
+        {
+          "ErrorEquals": [
+            "States.ALL"
+          ],
+          "ResultPath": "$.MyLambdaResult",
+          "Next": "CheckForResults"
+        }
+      ],
+      "ResultPath": "$.result",
+      "Next": "Execution Engine"
+    },
+    "Execution Engine": {
+      "Type": "Choice",
+      "Choices": [
+        {
+          "Variable": "$.execution_engine",
+          "StringEquals": "glue",
+          "Next": "Glue_Map_Task"
+        },
+        {
+          "Variable": "$.execution_engine",
+          "StringEquals": "emr-serverless",
+          "Next": "EMR_Serverless_Map_Task"
+        }
+      ],
+      "Default": "Glue_Map_Task"
+    },
+    "Glue_Map_Task": {
+      "Type": "Map",
+      "ResultPath": "$.MyMapResult",
+      "Next": "GatherMapResults",
+      "ItemsPath": "$.result.Payload",
+      "Iterator": {
+        "StartAt": "GlueStartJobRun",
+        "States": {
+          "GlueStartJobRun": {
+            "Type": "Task",
+            "Resource": "arn:aws:states:::glue:startJobRun.sync",
+            "Retry": [
+              {
+                "ErrorEquals": [
+                  "States.ALL"
+                ],
+                "IntervalSeconds": 30,
+                "BackoffRate": 1,
+                "MaxAttempts": 0
+              }
+            ],
+            "Catch": [
+              {
+                "ErrorEquals": [
+                  "States.ALL"
+                ],
+                "ResultPath": "$",
+                "Next": "Some Glue Jobs Failed"
+              }
+            ],
+            "Parameters": {
+              "JobName.$": "$$.Execution.Input.asl_job_name",
+              "Arguments": {
+                "--source_log_type.$": "$$.Execution.Input.source_log_type",
+                "--load_type.$": "$$.Execution.Input.load_type",
+                "--partition_to_process.$": "$",
+                "--full_load.$": "$$.Execution.Input.full_load",
+                "--execution_engine.$": "$$.Execution.Input.execution_engine",
+                "--account_id": "<<ACCOUNT_ID>>",
+                "--region": "<<REGION>>",
+                "--ddb_lookup_table": "<<DDB_LOOKUP_TABLE>>",
+                "--asl_status_table": "<<ASL_STATUS_TABLE>>",
+                "--ddb_mapping_table": "<<DDB_MAPPING_TABLE>>",
+                "--ddb_metadata_table": "<<DDB_METADATA_TABLE>>",
+                "--ddb_reference_table": "<<DDB_REFERENCE_TABLE>>",
+                "--sns_topic_arn": "<<FAILURE_SNS_ARN>>"
+              }
+            },
+            "End": true
+          },
+          "Some Glue Jobs Failed": {
+            "Type": "Pass",
+            "End": true,
+            "Parameters": {
+              "ErrorDetails": {
+                "Error": {
+                  "Error.$": "$.Error",
+                  "Cause.$": "$.Cause"
+                }
+              }
+            },
+            "OutputPath": "$.ErrorDetails"
+          }
+        },
+        "ProcessorConfig": {
+          "Mode": "INLINE"
+        }
+      }
+    },
+    "GatherMapResults": {
+      "Type": "Pass",
+      "Parameters": {
+        "Errors.$": "$.MyMapResult[*].Error",
+        "Success.$": "$.MyMapResult[*].JobRunState"
+      },
+      "ResultPath": "$.MyMapResults",
+      "Next": "CheckForResults"
+    },
+    "CheckForResults": {
+      "Type": "Choice",
+      "Choices": [
+        {
+          "Variable": "$.MyMapResults.Errors[0]",
+          "IsPresent": true,
+          "Next": "Failure email Notification Map Error"
+        },
+        {
+          "Variable": "$.MyLambdaResult.Error",
+          "IsPresent": true,
+          "Next": "Failure email Notification Lambda Error"
+        },
+        {
+          "Variable": "$$.Execution.Input.execution_engine",
+          "StringEquals": "emr-serverless",
+          "Next": "Success email Notification for EMR Serverless"
+        }
+      ],
+      "Default": "State Machine Succeeded"
+    },
+    "Success email Notification for EMR Serverless": {
+      "Type": "Task",
+      "Resource": "arn:aws:states:::sns:publish",
+      "Parameters": {
+        "Subject.$": "States.Format('Job {} : {} with {} Submitted', $$.Execution.Input.source_log_type, $$.Execution.Input.load_type, $$.Execution.Input.execution_engine)",
+        "Message": {
+          "Message": "Please track the status of the EMR Serverless Job from EMR Serverless console",
+          "Alarm": "Batch job with EMR-Serverless submitted through Step Functions submitted for following applications:",
+          "MessageDescription.$": "$.MyMapResult"
+        },
+        "TopicArn": "<<SUCCESS_SNS_ARN>>"
+      },
+      "Next": "State Machine Succeeded"
+    },
+    "Failure email Notification Map Error": {
+      "Type": "Task",
+      "Resource": "arn:aws:states:::sns:publish",
+      "Next": "State Machine Failed",
+      "Parameters": {
+        "Subject.$": "States.Format('Job {} : {} Failed', $$.Execution.Input.source_log_type, $$.Execution.Input.load_type)",
+        "Message": {
+          "Alarm": "Batch job submitted through Step Functions failed with the following error:",
+          "MapStateErrorDescription.$": "$.MyMapResult[*].Error"
+        },
+        "TopicArn": "<<FAILURE_SNS_ARN>>"
+      }
+    },
+    "Failure email Notification Lambda Error": {
+      "Type": "Task",
+      "Resource": "arn:aws:states:::sns:publish",
+      "Next": "State Machine Failed",
+      "Parameters": {
+        "Subject.$": "States.Format('Job {} : {} Failed', $$.Execution.Input.source_log_type, $$.Execution.Input.load_type)",
+        "Message": {
+          "Alarm": "Batch job submitted through Step Functions failed with the following error:",
+          "MapStateErrorDescription.$": "$.MyLambdaResult.Cause"
+        },
+        "TopicArn": "<<FAILURE_SNS_ARN>>"
+      }
+    },
+    "State Machine Failed": {
+      "Type": "Fail"
+    },
+    "State Machine Succeeded": {
+      "Type": "Succeed"
+    },
+    "EMR_Serverless_Map_Task": {
+      "Type": "Map",
+      "ResultPath": "$.MyMapResult",
+      "Next": "GatherMapResults",
+      "ItemsPath": "$.result.Payload",
+      "Iterator": {
+        "StartAt": "EMRServerlessStartJobRun",
+        "States": {
+          "EMRServerlessStartJobRun": {
+            "Type": "Task",
+            "Parameters": {
+              "ApplicationId": "<<EMR_SERVERLESS_APP_ID>>",
+              "ClientToken.$": "States.UUID()",
+              "ExecutionRoleArn": "<<EMR_EXECUTION_ARN>>",
+              "Name": "OCSF_ASL-emr-clone",
+              "JobDriver": {
+                "SparkSubmit": {
+                  "EntryPoint": "<<OCSF_CONVERSION_ETL_ENTRYPOINT>>",
+                  "EntryPointArguments.$": "<<EMR_ENTRYPOINT_ARG_STATES_ARRAY>>",
+                  "SparkSubmitParameters": "<<EMR_SPARK_SUBMIT_PARAMS>>"
+                }
+              }
+            },
+            "Resource": "arn:aws:states:::aws-sdk:emrserverless:startJobRun",
+            "Retry": [
+              {
+                "ErrorEquals": [
+                  "States.ALL"
+                ],
+                "IntervalSeconds": 30,
+                "BackoffRate": 1,
+                "MaxAttempts": 0
+              }
+            ],
+            "Catch": [
+              {
+                "ErrorEquals": [
+                  "States.ALL"
+                ],
+                "ResultPath": "$",
+                "Next": "Some EMR Jobs Failed"
+              }
+            ],
+            "End": true
+          },
+          "Some EMR Jobs Failed": {
+            "Type": "Pass",
+            "End": true,
+            "Parameters": {
+              "ErrorDetails": {
+                "Error": {
+                  "Error.$": "$.Error",
+                  "Cause.$": "$.Cause"
+                }
+              }
+            },
+            "OutputPath": "$.ErrorDetails"
+          }
+        }
+      },
+      "Label": "EMR_Serverless_Map_Task"
+    }
+  }
+}

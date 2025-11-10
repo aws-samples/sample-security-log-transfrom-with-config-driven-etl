@@ -1,0 +1,37 @@
+src_log_type,src_column_name,tgt_column,default_values
+s3-access-log,bucket_owner,resources:Object.owner:Object.uid:string,
+s3-access-log,bucket,resources:array.value:string,
+s3-access-log,time,time:timestamp,
+s3-access-log,remote_ip,src_endpoint:object.ip:string,
+s3-access-log,requester,actor:Object.user:object.uid:string,
+s3-access-log,request_id,http_request:object.uid:string,
+s3-access-log,operation,api:Object.operation:string,
+s3-access-log,key,unmapped:Object.key:string,
+s3-access-log,request_uri,http_request:object.url:object.url_string:string,
+s3-access-log,http_status,http_response:object.code:integer,
+s3-access-log,error_code,http_response:object.message:string,
+s3-access-log,bytes_sent,http_response:object.length:integer,
+s3-access-log,object_size,unmapped:Object.object_size:string,
+s3-access-log,total_time,duration:integer,
+s3-access-log,turn_around_time,http_response:object.Latency:integer,
+s3-access-log,referer,http_request:object.referrer:string,
+s3-access-log,user_agent,http_request:object.user_agent:string,
+s3-access-log,version_id,unmapped:Object.version_id:string,
+s3-access-log,host_id,unmapped:Object.host_id:string,
+s3-access-log,signature_version,unmapped:Object.signature_version:string,
+s3-access-log,cipher_suite,unmapped:Object.cipher_suite:string,
+s3-access-log,authentication_type,unmapped:object.authentication_type:string,
+s3-access-log,host_header,http_request:object.http_headers:array.value:string,
+s3-access-log,tls_version,unmapped:Object.tls_version:string,
+s3-access-log,access_point_arn,unmapped:Object.access_point_arn:string,
+s3-access-log,acl_required,unmapped:Object.acl_required:string,
+,           ,metadata:object.version:string,1.1.0
+,          ,cloud:object.provider:string,AWS
+,,metadata:object.product:string.name:string,S3
+,           ,metadata:object.product:string.vendor_name:string,AWS
+,           ,http_request:object.http_headers:array.name:string,http_header
+,,resources:array.name:string,bucket
+,,activity_id:integer,99
+,,severity_id:integer,99
+,,type_uid:integer,600399
+,,category_name:string,Application Activity

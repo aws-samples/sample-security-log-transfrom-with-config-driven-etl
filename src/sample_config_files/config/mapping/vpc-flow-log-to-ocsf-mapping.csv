@@ -1,0 +1,26 @@
+src_log_type,src_column_name,tgt_column,default_values
+vpc-flow-log,version,metadata:object.product:object.version:string,
+vpc-flow-log,account_id,cloud:object.account_uid:string,
+vpc-flow-log,interface_id,unmapped:object.interface_id:string,
+vpc-flow-log,srcaddr,unmapped:object.srcaddr:string,
+vpc-flow-log,dstaddr,unmapped:object.dstaddr:string,
+vpc-flow-log,srcport,src_endpoint:object.port:integer,
+vpc-flow-log,dstport,dst_endpoint:object.port:integer,
+vpc-flow-log,protocol,connection_info:object.protocol_num:Integer,
+vpc-flow-log,packets,traffic:object.packets:bigint,
+vpc-flow-log,bytes,traffic:object.bytes:bigint,
+vpc-flow-log,start,time:timestamp,
+vpc-flow-log,end,end_time:timestamp,
+vpc-flow-log,action,unmapped:object.action:string,
+vpc-flow-log,log_status,status_code:string,
+vpc-flow-log,,class_name:string,Network Activity
+vpc-flow-log,,category_name:string,Network Activity
+vpc-flow-log,,cloud:object.provider:string,AWS
+vpc-flow-log,,severity:string,Informational
+vpc-flow-log,,metadata:object.product:object.name:string,Amazon VPC
+vpc-flow-log,,metadata:object.product:object.vendor_name:string,AWS
+vpc-flow-log,,metadata:object.product:object.feature:object.name:string,Flowlogs
+,,metadata:object.version:string,1.0.0-rc.2
+,,connection_info:object.direction_id:integer,0
+,,osint:object.type_id:integer,99
+,,osint:object.value:string,other

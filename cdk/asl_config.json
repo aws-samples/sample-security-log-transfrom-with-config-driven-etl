@@ -1,0 +1,20 @@
+{
+  "vpc_id": null,
+  "vpc_sec_group_ids": null,
+  "using_enrichment": false,
+  "enchancement_secret_id": null,
+  "jdbc_conn_url": null,
+  "glue_conn_az": null,
+  "glue_conn_sec_group_ids": null,
+  "glue_conn_subnet_id": null,
+  "enhancement_conn_name": null,
+  "create_vpc": true,
+  "max_azs": 2,
+  "asl_target_bucket": "secure-datalake-target-{ACCOUNT_ID}-{REGION_NAME}",
+  "cron_schedule": "0 12 * * ? *",
+  "source_log_type": "s3-access-log",
+  "load_type": "historical",
+  "full_load": "false",
+  "execution_engine": "glue",
+  "create_target_bucket": true
+}
