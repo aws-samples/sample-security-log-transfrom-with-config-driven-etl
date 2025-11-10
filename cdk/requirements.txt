@@ -15,7 +15,7 @@ cfgv==3.4.0
 charset-normalizer==3.3.2
 constructs==10.3.0
 coverage==7.5.4
-cryptography==42.0.8
+cryptography==44.0.1
 dill==0.3.8
 distlib==0.3.8
 exceptiongroup==1.2.1
