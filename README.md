@@ -21,7 +21,7 @@
 <!-- /MarkdownTOC -->
 
 # Security Lake ETL Framework
-This repository accompanies the blog Transform Security Logs into OCSF format using a Config-Driven ETL Framework and provides step-by-step deployment and usage instructions.
+This repository provides a sample approach to Transform Security Logs into OCSF format using a Config-Driven ETL Framework and provides step-by-step deployment and usage instructions.
 
 # Prerequisites
 
